@@ -10,13 +10,52 @@ A reproducible, evaluation-driven NLP toolbox for **transparent linguistic basel
 
 **[Live demo](https://codex-nlp-toolbox.streamlit.app)** — analyze text in six languages, compare two texts side by side, and inspect the benchmark results, no setup required.
 
-[![Demo: analyze, compare and benchmark modes](docs/codex-nlp-toolbox-demo.gif)](https://codex-nlp-toolbox.streamlit.app)
-
 Every method here is an interpretable baseline: rule-based, lexicon-based, or frequency-based, implemented from scratch with no ML dependencies. You can trace any output back to the exact heuristic that produced it. A Streamlit app wraps the library so each result can be inspected alongside an explanation of the mechanism behind it.
 
 ## Why interpretable baselines?
 
 Before reaching for a model, you need a floor to compare against and a mechanism you can reason about. This project provides that floor: methods whose behavior is fully inspectable, so their failure modes can be documented rather than guessed. It is aimed at NLP courses, hands-on labs, and anyone who wants to understand what simple methods can and cannot do before adding complexity.
+
+## Use this to…
+
+**Teach a lab.** Every number can be recomputed by hand, so students check the tool instead of trusting it. Compare the two language detectors on a two-word input:
+
+```bash
+echo "bom dia" > short.txt
+codex-nlp language short.txt --compare
+# hint words find no evidence and fall back to English;
+# character trigrams pick Portuguese — the trade-off lesson 4 of the course is built on
+```
+
+**Profile a corpus.** Get keywords, concordances and the rank-frequency curve of a text in any of the six languages, with JSON output for pipelines:
+
+```bash
+codex-nlp analyze data/samples/dom_casmurro_pt.txt --json
+codex-nlp keywords data/samples/dom_casmurro_pt.txt --method tfidf --top-k 15
+codex-nlp kwic data/samples/frankenstein_en.txt life --window 5
+```
+
+**Set a baseline before modeling.** Run the frozen evaluation tasks and get a JSON result with the git SHA, the dataset hash and the full confusion matrix, then measure your model against the same floor:
+
+```bash
+uv sync --group evals
+uv run python -m evals.run --task langid      # or: sentiment, segmentation
+uv run python -m evals.report                 # regenerates docs/benchmarks.md
+```
+
+## Benchmarks
+
+Measured, not asserted — full tables, confusion matrices and dataset provenance in [docs/benchmarks.md](docs/benchmarks.md), reproducible with `uv sync --group evals && uv run python -m evals.run --task <task>`:
+
+| Task (dataset) | Toolbox baseline | External system |
+|---|---|---|
+| Language ID (180 Gutenberg sentences, 6 langs) | hint-words: 75.6% / char-ngrams: **98.9%** | langdetect: 99.4% acc |
+| Binary sentiment EN (120 UCI review sentences) | v1 lexicon: 76.7% acc | VADER: 80.0% acc |
+| Sentence segmentation EN (60 UD-EWT gold) | regex: F1 0.919 | pysbd: F1 0.975 |
+
+On this small frozen dataset the char n-gram baseline made **one more error than langdetect** (≈178 vs ≈179 correct out of 180) — the accuracies are close, not evidence of statistical equivalence. The set has only 30 sentences per language drawn from a single literary work per language, so treat the gap as indicative, not conclusive (provenance and known biases: [docs/benchmarks.md](docs/benchmarks.md)). Planned benchmark hardening: confidence intervals, absolute error counts, other domains, real short texts, code-switching, and orthographic noise.
+
+The transparent baselines are *expected* to lose to specialized systems — the value is knowing by how much, and why: see the [error analysis](docs/error-analysis.md), where every failure mode is measured, classified as inherent or fixable, and pinned by a regression test.
 
 ## Features
 
@@ -89,20 +128,6 @@ Language is auto-detected (`--lang` to override); `--json` gives stable, machine
 | Language profile | `detect_language_details`, `language_hint_hits`, `language_hint_evidence` | hint-word overlap; ties, English fallback and the exact matching words reported explicitly |
 | Language profile | `detect_language_ngram_details` | character trigram profiles, Cavnar–Trenkle out-of-place distance (recommended default) |
 | Text structure | `split_sentences`, `tokenize_text`, `filter_tokens`, `generate_ngrams` | regex segmentation and token windows |
-
-## Benchmarks
-
-Measured, not asserted — full tables, confusion matrices and dataset provenance in [docs/benchmarks.md](docs/benchmarks.md), reproducible with `uv sync --group evals && uv run python -m evals.run --task <task>`:
-
-| Task (dataset) | Toolbox baseline | External system |
-|---|---|---|
-| Language ID (180 Gutenberg sentences, 6 langs) | hint-words: 75.6% / char-ngrams: **98.9%** | langdetect: 99.4% acc |
-| Binary sentiment EN (120 UCI review sentences) | v1 lexicon: 76.7% acc | VADER: 80.0% acc |
-| Sentence segmentation EN (60 UD-EWT gold) | regex: F1 0.919 | pysbd: F1 0.975 |
-
-On this small frozen dataset the char n-gram baseline made **one more error than langdetect** (≈178 vs ≈179 correct out of 180) — the accuracies are close, not evidence of statistical equivalence. The set has only 30 sentences per language drawn from a single literary work per language, so treat the gap as indicative, not conclusive (provenance and known biases: [docs/benchmarks.md](docs/benchmarks.md)). Planned benchmark hardening: confidence intervals, absolute error counts, other domains, real short texts, code-switching, and orthographic noise.
-
-The transparent baselines are *expected* to lose to specialized systems — the value is knowing by how much, and why: see the [error analysis](docs/error-analysis.md), where every failure mode is measured, classified as inherent or fixable, and pinned by a regression test.
 
 ## Teaching with this project
 
